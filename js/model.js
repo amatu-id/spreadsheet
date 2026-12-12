@@ -17,6 +17,8 @@ export class Cell {
 
 const snapCell = c => (c ? { v: c.v, f: c.f, s: c.s, note: c.note, link: c.link } : null);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
+// a valid index of the open sheet: a file saved with active -1 (sheet deleted / hidden while the switch failed) opens again
+const clampActive = (a, n) => Math.max(0, Math.min(Number.isInteger(a) ? a : 0, n - 1));
 // Floating images (signatures) keep their data URL string shared between snapshots instead of copying it every time.
 const cloneImg = d => ({ ...d, anchor: { ...d.anchor } });
 
@@ -294,12 +296,12 @@ export class Workbook {
       return sh;
     }).filter(Boolean);
     this.names = new Map(m.names.map(n => [n.name.toUpperCase(), { ...n }]));
-    this.active = Math.min(m.active, this.sheets.length - 1);
+    this.active = clampActive(m.active, this.sheets.length);
     this.name = m.name;
   }
   toJSON() {
     return {
-      app: 'amatu-sheets', v: 1, id: this.id, name: this.name, active: this.active, settings: this.settings,
+      app: 'amatu-sheets', v: 1, id: this.id, name: this.name, active: clampActive(this.active, this.sheets.length), settings: this.settings,
       styles: this.styles, names: [...this.names.values()].map(n => ({ name: n.name, ref: n.ref, note: n.note })),
       sheets: this.sheets.map(s => s.toJSON()),
     };
@@ -316,7 +318,7 @@ export class Workbook {
     for (const n of j.names || []) wb.names.set(n.name.toUpperCase(), { ...n });
     for (const sj of j.sheets || []) { const sh = new Sheet(wb, sj.name, sj.rows, sj.cols, sj.id); sh.loadJSON(sj); wb.sheets.push(sh); }
     if (!wb.sheets.length) wb.addSheet('Sheet1');
-    wb.active = Math.min(j.active || 0, wb.sheets.length - 1);
+    wb.active = clampActive(j.active, wb.sheets.length);
     return wb;
   }
 

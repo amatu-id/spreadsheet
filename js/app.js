@@ -280,7 +280,7 @@ export class App {
     const nw = Workbook.fromJSON({ ...doc, id: cur.id });
     nw.share = cur.share; nw.lock = cur.lock; nw.hist = cur.hist; nw.hist.wb = nw;
     const aid = cur.sheets[cur.active]?.id, i = nw.sheets.findIndex(x => x.id === aid);
-    nw.active = i >= 0 ? i : Math.min(cur.active, nw.sheets.length - 1);
+    nw.active = i >= 0 ? i : Math.max(0, Math.min(cur.active, nw.sheets.length - 1));
     const sel = this.grid.sel, sx = this.grid.scroller.scrollLeft, sy = this.grid.scroller.scrollTop;
     this.wb = nw;
     setLocale(nw.settings.locale || 'id-ID');
@@ -580,8 +580,9 @@ export class App {
     this.sidebar.onSheet?.();
   }
   saveView() {
-    const g = this.grid;
-    this.sheet.view = { sel: JSON.parse(JSON.stringify(g.sel)), sx: g.scroller.scrollLeft, sy: g.scroller.scrollTop };
+    const g = this.grid, sh = this.sheet;
+    if (!sh) return;   // deleteSheet / hideSheet switch from active -1: no sheet to remember
+    sh.view = { sel: JSON.parse(JSON.stringify(g.sel)), sx: g.scroller.scrollLeft, sy: g.scroller.scrollTop };
   }
 
   // sheet list for ≡ (bottom bar) and the sheet button of the landscape top bar
@@ -1276,6 +1277,7 @@ export const COMMANDS = {
     while (app.wb.sheets[i]?.hidden && i > 0) i--;
     app.wb.active = -1;
     app.switchSheet(i);
+    if (app.wb.active < 0) { app.wb.active = Math.max(0, i); app.after({ save: false }); }   // the switch stopped (cell edit not committed)
   },
   renameSheet: (app, sh, name) => {
     if (app.wb.sheetByName(name) && app.wb.sheetByName(name) !== sh) { toast(`Sheet bernama "${name}" sudah ada`); app.renderTabs(); return; }
@@ -1293,6 +1295,7 @@ export const COMMANDS = {
     app.tx('Sembunyikan sheet', () => { app.wb.hist.touchMeta(sh); sh.hidden = true; });
     const i = app.wb.sheets.findIndex(s => !s.hidden);
     app.wb.active = -1; app.switchSheet(i);
+    if (app.wb.active < 0) { app.wb.active = Math.max(0, i); app.after({ save: false }); }
   },
   unhideSheet: (app, sh) => app.tx('Tampilkan sheet', () => { app.wb.hist.touchMeta(sh); sh.hidden = false; }),
   protectSheet: (app, sh = app.sheet) => (sh.protect ? SH.unlockDialog(app, sh) : SH.lockDialog(app, sh)),
