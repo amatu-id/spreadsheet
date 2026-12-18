@@ -343,13 +343,14 @@ export class App {
 
   async save() {
     if (!this.wb || this.wb.share?.revoked) return;
+    const wb = this.wb;
     if (!this.live) this.setSaveState('saving');
     try {
-      await store.saveDoc(this.wb);
-      this.wb.dirty = false;
-      if (!this.live) this.setSaveState('saved');
-      store.maybeVersion(this.wb);
-    } catch (e) { console.error(e); this.setSaveState('error'); }
+      wb.dirty = false;                       // before the write: an edit made while it runs marks the workbook again
+      await store.saveDoc(wb);
+      if (!this.live) { if (store.persistent()) this.setSaveState('saved'); else this.setSaveState('error', ['error', 'Belum tersimpan', 'Penyimpanan browser tidak tersedia. Unduh file ini sebelum menutup halaman.']); }
+      store.maybeVersion(wb);
+    } catch (e) { console.error(e); wb.dirty = true; this.setSaveState('error'); clearTimeout(this._resave); this._resave = setTimeout(() => { if (this.wb === wb && wb.dirty) this.save(); }, 5000); }
   }
   setSaveState(s, custom) {
     const t = custom || { saving: ['sync', 'Menyimpan…'], saved: ['cloud_done', 'Semua perubahan disimpan di perangkat'], error: ['error', 'Gagal menyimpan'] }[s];

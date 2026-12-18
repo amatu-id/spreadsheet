@@ -3,7 +3,13 @@ let db = null;
 const mem = { docs: new Map(), versions: [] };
 let vid = 1;
 
-export function ready() {
+export async function ready() {
+  // a database that does not open at once gets two more chances: without it the workbooks live in memory only
+  for (let i = 0; i < 3 && !db; i++) { if (i) await new Promise(r => setTimeout(r, 500 * i)); await openDb(); }
+  if (!db) console.error('IndexedDB tidak tersedia');
+}
+export const persistent = () => !!db;
+function openDb() {
   return new Promise(res => {
     try {
       const req = indexedDB.open('amatu-sheets', 1);
@@ -26,7 +32,7 @@ function tx(store, mode, fn) {
     let out;
     Promise.resolve(fn(s)).then(v => (out = v));
     t.oncomplete = () => res(out);
-    t.onerror = () => rej(t.error);
+    t.onerror = t.onabort = () => rej(t.error);
   });
 }
 const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
